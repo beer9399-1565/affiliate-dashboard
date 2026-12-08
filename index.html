@@ -106,6 +106,9 @@ tr:last-child td { border-bottom: 0; }
 .who { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .cimg { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex: none; border: 2px solid var(--line); background: #eef2f6; }
 .cimg.sm { width: 24px; height: 24px; }
+.cimg.xs { width: 18px; height: 18px; border-width: 1px; }
+#pf-table td.pos { color: var(--ok); font-weight: 700; } #pf-table td.neg { color: var(--bad); font-weight: 700; }
+#pf-table td.miss { color: var(--muted); font-size: 13px; }
 .cini { width: 28px; height: 28px; border-radius: 50%; color: #fff; display: inline-grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
 .lastin { font-size: 13px; }.lastin small { display: block; color: var(--muted); font-size: 11px; }
 .av.photo { background-size: cover !important; background-position: center; color: transparent; }
@@ -329,9 +332,24 @@ th.selcol { color: var(--b); }
     <div class="chgrid" id="chgrid"><div class="empty">กำลังโหลด…</div></div>
   </section>
 
+  <section class="card" id="profit" data-zones="all tiktok shopee">
+    <div class="hrow">
+      <div><h2>กำไรหลังหักค่าแอด</h2><p class="note"><span id="pf-period">—</span> · รายได้ = ยอดถอนสำเร็จ (Shopee = ค่าคอมฯ) · ROAS = รายได้ ÷ ค่าแอด</p></div>
+      <a class="note" href="https://web-production-9856b57d.up.railway.app/#aff" target="_blank" rel="noopener">กรอกค่าแอดช่อง TikTok ↗</a>
+    </div>
+    <div class="g-sum" id="pf-kpi"><div class="empty">กำลังโหลด…</div></div>
+    <div class="tablewrap">
+      <table class="gtable" id="pf-table">
+        <thead><tr><th>ช่อง</th><th>รายได้</th><th>ค่าแอด</th><th>กำไร</th><th>ROAS</th><th>แอด/รายได้</th></tr></thead>
+        <tbody id="pf-body"></tbody>
+      </table>
+    </div>
+    <p class="note" style="margin-top:10px">ค่าแอดช่อง TikTok กรอกในเว็บตารางไลฟ์ (เมนู แอฟฟิลิเอต → แท็บ "ค่าแอด &amp; กำไร") · ค่าแอด Shopee ดึงจากชีต Shopee Affiliate · "ยังไม่กรอก" = ยังไม่หักค่าแอด กำไรจึงเท่ากับรายได้ · รายได้นับตามวันที่ถอน อาจช้ากว่าเดือนที่ยิงแอดจริง</p>
+  </section>
+
   <section class="card" id="shopee" data-zones="all shopee">
     <div class="hrow">
-      <div><h2><span class="sw" style="background:#EE4D2D"></span> Shopee Affiliate</h2><p class="note" id="s-sub">—</p></div>
+      <div><h2 class="who"><img class="cimg sm" id="s-logo" alt="" style="border-color:#EE4D2D"> Shopee Affiliate</h2><p class="note" id="s-sub">—</p></div>
       <a class="note" id="s-link" href="https://docs.google.com/spreadsheets/d/1qggrcuXwR1Ac3aionncQgcuCh2MWepmyBnCIYeRPGCY/edit" target="_blank" rel="noopener">เปิดชีต Shopee ↗</a>
     </div>
     <p class="warn" id="s-warn" hidden></p>
@@ -433,7 +451,11 @@ const ALIAS = {'มิ้ลรีวิวใช้จริง': 'มิ้ว
 const nrm = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
 const lev1 = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return e + (a.length - i) + (b.length - j) <= 1; };
 const imgCache = new Map();
+// โลโก้ Shopee (วาดเอง: ถุงช้อปปิ้งขาวบนวงกลมส้ม) — ช่อง Shopee ไม่มีรูปในระบบตารางไลฟ์
+const SHOPEE_LOGO = 'data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='#EE4D2D'/><path d='M23.5 23a8.5 8.5 0 0 1 17 0' fill='none' stroke='#fff' stroke-width='3.6' stroke-linecap='round'/><path d='M15 23h34l-2.4 25.6a4.2 4.2 0 0 1-4.2 3.8H21.6a4.2 4.2 0 0 1-4.2-3.8z' fill='#fff'/><text x='32' y='46.5' text-anchor='middle' font-family='Arial,Helvetica,sans-serif' font-weight='700' font-size='21' fill='#EE4D2D'>S</text></svg>");
+document.getElementById('s-logo').src = SHOPEE_LOGO;
 function imgOf(name) {
+  if (name === SHOPEE) return SHOPEE_LOGO;
   if (imgCache.has(name)) return imgCache.get(name);
   const k = nrm(ALIAS[name] || name), list = affMeta.channels.filter((c) => c.img);
   let c = list.find((x) => nrm(x.name) === k) || list.find((x) => nrm(x.handle).replace(/^@/, '') === k.replace(/^@/, ''));
@@ -736,7 +758,7 @@ function renderPlatforms() {
   $('p-grid').replaceChildren(...P.map((p) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'plat'; b.setAttribute('aria-label', 'เข้าโซน ' + p.name);
     b.addEventListener('click', () => setFilter({z: p.z, c: ''}));
-    const nm = document.createElement('span'); nm.className = 'plat-name'; nm.append(swatch(p.color), p.name);
+    const nm = document.createElement('span'); nm.className = 'plat-name'; nm.append(p.z === 'shopee' ? chPic(SHOPEE, 'xs') : swatch(p.color), p.name);
     const v = document.createElement('span'); v.className = 'plat-val'; v.textContent = '฿' + money(p.total);
     const row = (k, val) => { const r = document.createElement('span'); r.className = 'plat-row'; const a = document.createElement('span'); a.textContent = k; const c = document.createElement('b'); if (val instanceof Node) c.append(val); else c.textContent = val; r.append(a, c); return r; };
     b.append(nm, v,
@@ -964,6 +986,53 @@ function renderShopee() {
     {sales: s.salesT, com: s.comT, ad: s.adT, acc: s.com}, F.m === s.m ? 'sel' : '', s.m));
   addRow('รวมทั้งปี', {sales: d3.sum(ys, (s) => s.salesT), com: d3.sum(ys, (s) => s.comT), ad: d3.sum(ys, (s) => s.adT),
     acc: names.map((n, i) => d3.sum(ys, (s) => s.com[i]))}, 'total');
+}
+
+// ---------- กำไรหลังหักค่าแอด ----------
+// ค่าแอด: TikTok = affMeta.ads["YYYY-MM"][ชื่อช่อง] (กรอกในเว็บตารางไลฟ์) · Shopee = ค่าแอดจากชีต Shopee Affiliate
+function adOf(name, m) {
+  const y = base.year;
+  if (name === SHOPEE) { const ss = shopee.months.filter((s) => s.y === y && (!m || s.m === m)); return {has: ss.length > 0, v: d3.sum(ss, (s) => s.adT)}; }
+  let has = false, v = 0;
+  for (const [ym, o] of Object.entries(affMeta.ads || {})) {
+    const k = ym.split('-'); if (+k[0] !== y || (m && +k[1] !== m) || !o || o[name] == null) continue;
+    has = true; v += +o[name] || 0;
+  }
+  return {has, v: Math.round(v * 100) / 100};
+}
+function renderProfit() {
+  const ok = byMonth(okRows(), F.m);
+  setText('pf-period', periodName(F.m) + (F.z ? ' · โซน ' + ZONES[F.z] : ''));
+  const rows = base.order.map((c) => { const inc = sum(byCh(ok, c)), a = adOf(c, F.m); return {c, inc, ad: a.has ? a.v : null, profit: Math.round((inc - (a.has ? a.v : 0)) * 100) / 100}; })
+    .filter((r) => r.inc > 0 || r.ad != null);
+  const I = d3.sum(rows, (r) => r.inc), A = d3.sum(rows, (r) => r.ad || 0), P = I - A, filled = rows.filter((r) => r.ad != null).length;
+  const roas = (i, a) => (a > 0 ? (i / a).toFixed(2) + ' เท่า' : '–');
+  const box = (title, val, sub, cls) => {
+    const d = document.createElement('div'); d.className = 'pod';
+    const t = document.createElement('span'); t.className = 'pod-sub'; t.textContent = title;
+    const v = document.createElement('span'); v.className = 'pod-val ' + (cls || ''); v.textContent = val;
+    const s = document.createElement('span'); s.className = 'pod-sub'; s.textContent = sub;
+    d.append(t, v, s); return d;
+  };
+  const kpi = $('pf-kpi'), body = $('pf-body'); body.replaceChildren();
+  if (!rows.length) { emptyBox(kpi, 'ไม่มีรายได้หรือค่าแอดใน' + periodName(F.m)); return; }
+  kpi.replaceChildren(
+    box('รายได้', '฿' + money(I), rows.filter((r) => r.inc > 0).length + ' ช่องมีรายได้'),
+    box('ค่าแอดรวม', '฿' + money(A), 'กรอกแล้ว ' + filled + ' จาก ' + rows.length + ' ช่อง'),
+    box('กำไรหลังหักค่าแอด', '฿' + money(P), I ? 'กำไร ' + pct1(P / I * 100) + ' ของรายได้' : '—', 'delta ' + (A ? (P > 0 ? 'up' : P < 0 ? 'down' : 'flat') : 'flat')),
+    box('ROAS รวม', roas(I, A), A ? 'ค่าแอด 1 บาท ได้รายได้กลับ ' + (I / A).toFixed(2) + ' บาท' : 'ยังไม่มีค่าแอด'));
+  const cell = (tr, v, c) => { const td = tr.insertCell(); td.textContent = v; if (c) td.className = c; return td; };
+  rows.forEach((r) => {
+    const tr = body.insertRow(); if (F.c === r.c) tr.className = 'sel';
+    whoCell(tr.insertCell(), r.c, true);
+    cell(tr, r.inc ? money(r.inc) : '–');
+    cell(tr, r.ad == null ? 'ยังไม่กรอก' : money(r.ad), r.ad == null ? 'miss' : '');
+    cell(tr, money(r.profit), r.ad == null ? '' : r.profit > 0 ? 'pos' : r.profit < 0 ? 'neg' : '');
+    cell(tr, roas(r.inc, r.ad || 0));
+    cell(tr, r.inc && r.ad ? pct1(r.ad / r.inc * 100) : '–');
+  });
+  const tr = body.insertRow(); tr.className = 'total';
+  cell(tr, 'รวม ' + rows.length + ' ช่อง'); cell(tr, money(I)); cell(tr, money(A)); cell(tr, money(P), A ? (P >= 0 ? 'pos' : 'neg') : ''); cell(tr, roas(I, A)); cell(tr, I && A ? pct1(A / I * 100) : '–');
 }
 
 // ---------- กราฟรายเดือน ----------
@@ -1208,7 +1277,7 @@ function renderAll() {
   renderKpis(); renderSpark(); renderPlatforms(); renderInsights();
   const stats = channelStats();
   renderBoard(stats); renderChannelCards(stats);
-  renderShopee(); renderLegend(); renderStacked(); renderGrowth(); renderShare(); renderHeat();
+  renderProfit(); renderShopee(); renderLegend(); renderStacked(); renderGrowth(); renderShare(); renderHeat();
   drawnOnce = true;
 }
 
