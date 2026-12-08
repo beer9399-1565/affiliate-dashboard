@@ -104,6 +104,11 @@ td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle;
 tr:last-child td { border-bottom: 0; }
 .r { text-align: right; }
 .who { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.cimg { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex: none; border: 2px solid var(--line); background: #eef2f6; }
+.cimg.sm { width: 24px; height: 24px; }
+.cini { width: 28px; height: 28px; border-radius: 50%; color: #fff; display: inline-grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+.lastin { font-size: 13px; }.lastin small { display: block; color: var(--muted); font-size: 11px; }
+.av.photo { background-size: cover !important; background-position: center; color: transparent; }
 .heat td.cell { text-align: right; border-radius: 6px; border-bottom: 2px solid var(--panel); border-left: 2px solid var(--panel); font-size: 12px; }
 .heat td.cell.zero { color: var(--muted); }
 .pagefoot { font-size: 12px; color: var(--muted); line-height: 1.6; margin: 0; }
@@ -309,11 +314,11 @@ th.selcol { color: var(--b); }
     <div class="podium" id="podium"><div class="empty">กำลังโหลด…</div></div>
     <div class="tablewrap">
       <table class="lead">
-        <thead><tr><th>#</th><th>ช่อง</th><th class="r">รายได้ (บาท)</th><th>สัดส่วน</th><th class="r">ครั้ง</th><th class="r">เฉลี่ย/ครั้ง</th><th class="r">เทียบเดือนก่อน*</th><th class="r">ถอนล่าสุด</th></tr></thead>
+        <thead><tr><th>#</th><th>ช่อง</th><th class="r">รายได้ (บาท)</th><th>สัดส่วน</th><th class="r">ครั้ง</th><th class="r">เฉลี่ย/ครั้ง</th><th class="r">เทียบเดือนก่อน*</th><th class="r">ถอนล่าสุด</th><th class="r">ลงข้อมูลล่าสุด**</th></tr></thead>
         <tbody id="lead-body"></tbody>
       </table>
     </div>
-    <p class="note" style="margin-top:10px">* <span id="r-cmp">—</span> · กดชื่อช่องเพื่อกรองทั้งหน้า</p>
+    <p class="note" style="margin-top:10px">* <span id="r-cmp">—</span> · กดชื่อช่องเพื่อกรองทั้งหน้า<br>** เวลาที่มีคนกรอกรายการถอนของช่องนั้นลงชีตล่าสุด (ระบบเช็กชีตทุก 3 นาที เวลาคลาดได้ไม่เกิน 3 นาที) · รายการที่กรอกก่อน <span id="seen-init">—</span> ไม่มีเวลาบันทึก</p>
   </section>
 
   <section class="card" id="channel-stats" data-zones="all tiktok">
@@ -421,6 +426,28 @@ const sum = (rows) => Math.round(d3.sum(rows, (r) => r.amount) * 100) / 100;
 
 let base = null;           // ข้อมูลจากชีต
 let F = {m: 0, c: '', z: ''}; // z = โซน ('' ทั้งหมด, 'tiktok', 'shopee')
+/* รูปโปรไฟล์ช่อง + เวลาที่ลงข้อมูล: ดึงจากระบบตารางไลฟ์ (Railway) — ถ้าดึงไม่ได้ แดชบอร์ดยังทำงานปกติ */
+const META_URL = 'https://web-production-9856b57d.up.railway.app/api/aff-meta';
+let affMeta = {channels: [], seen: {}, init: 0};
+const ALIAS = {'มิ้ลรีวิวใช้จริง': 'มิ้วรีวิวใช้จริง'};
+const nrm = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
+const lev1 = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return e + (a.length - i) + (b.length - j) <= 1; };
+const imgCache = new Map();
+function imgOf(name) {
+  if (imgCache.has(name)) return imgCache.get(name);
+  const k = nrm(ALIAS[name] || name), list = affMeta.channels.filter((c) => c.img);
+  let c = list.find((x) => nrm(x.name) === k) || list.find((x) => nrm(x.handle).replace(/^@/, '') === k.replace(/^@/, ''));
+  if (!c && k.length >= 4) { const near = list.filter((x) => lev1(nrm(x.name), k)); if (near.length === 1) c = near[0]; }
+  const u = c ? c.img : ''; imgCache.set(name, u); return u;
+}
+function chPic(name, cls) {
+  const u = imgOf(name);
+  if (u) { const im = document.createElement('img'); im.className = 'cimg' + (cls ? ' ' + cls : ''); im.src = u; im.alt = ''; im.loading = 'lazy'; im.style.borderColor = colorOf(name); return im; }
+  const s = document.createElement('span'); s.className = 'cini'; s.style.background = colorOf(name); s.textContent = initial(name); s.setAttribute('aria-hidden', 'true'); return s;
+}
+const fmtStamp = (ms) => new Date(ms).toLocaleString('th-TH', {timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false}) + ' น.';
+const agoMs = (ms) => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? 'เมื่อสักครู่' : m < 60 ? m + ' นาทีที่แล้ว' : m < 1440 ? Math.floor(m / 60) + ' ชม.ที่แล้ว' : Math.floor(m / 1440) + ' วันที่แล้ว'; };
+const lastInOf = (name) => { let mx = 0; for (const r of (full ? full.rows : [])) if (r.channel === name && r.key) { const t = affMeta.seen[r.key]; if (t > mx) mx = t; } return mx; };
 let full = null;            // ข้อมูลทุกแพลตฟอร์ม (base = เฉพาะโซนที่เลือก)
 const ZONES = {'': 'ทั้งหมด', tiktok: 'TikTok', shopee: 'Shopee'};
 const platOf = (r) => (r.src === 'shopee' ? 'shopee' : 'tiktok');
@@ -460,14 +487,15 @@ function readDashboard(text) {
 }
 
 function readLog(text) {
-  const out = [];
+  const out = [], dup = new Map();
   parseCSV(text).forEach((r) => {
     if (r.length < 4) return;
     const m = String(r[2] || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
     const ch = String(r[0] || '').trim();
     if (!m || !ch || String(r[1] || '').trim() === '') return;
     const st = String(r[3] || '').trim();
-    out.push({channel: ch, amount: num(r[1]), y: +m[3], m: +m[2], d: +m[1], status: st === 'สำเร็จ' || st === 'ไม่สำเร็จ' ? st : 'รอ'});
+    const base = ch + '|' + String(r[1] || '').trim() + '|' + String(r[2] || '').trim(), n = (dup.get(base) || 0) + 1; dup.set(base, n);
+    out.push({channel: ch, amount: num(r[1]), y: +m[3], m: +m[2], d: +m[1], status: st === 'สำเร็จ' || st === 'ไม่สำเร็จ' ? st : 'รอ', key: base + '|#' + n});
   });
   return out;
 }
@@ -579,7 +607,7 @@ const swatch = (color) => { const s = document.createElement('span'); s.classNam
 const whoCell = (td, name, clickable) => {
   const w = document.createElement(clickable ? 'button' : 'span'); w.className = 'who' + (clickable ? ' linkish' : '');
   if (clickable) { w.type = 'button'; w.addEventListener('click', () => setFilter({c: F.c === name ? '' : name})); w.title = F.c === name ? 'เลิกกรองช่องนี้' : 'ดูเฉพาะช่องนี้'; }
-  const n = document.createElement('span'); n.textContent = name; w.append(swatch(colorOf(name)), n); td.append(w);
+  const n = document.createElement('span'); n.textContent = name; w.append(chPic(name), n); td.append(w);
 };
 const deltaEl = (delta, cur) => {
   const s = document.createElement('span');
@@ -796,7 +824,7 @@ function renderBoard(stats) {
     const head = document.createElement('div'); head.className = 'pod-rank';
     const md = document.createElement('span'); md.className = 'medal'; md.style.background = MEDALS[i]; md.textContent = i + 1;
     const nm = document.createElement('span'); nm.className = 'pod-name'; nm.textContent = c.name;
-    head.append(md, nm);
+    head.append(md, chPic(c.name, 'sm'), nm);
     const v = document.createElement('span'); v.className = 'pod-val'; v.textContent = S.fmt(c);
     const sub = document.createElement('span'); sub.className = 'pod-sub'; sub.textContent = S.sub(c);
     d.append(head, v, sub); pod.append(d);
@@ -817,6 +845,9 @@ function renderBoard(stats) {
     const av = tr.insertCell(); av.className = 'r'; av.textContent = c.count ? money(c.avg) : '–';
     const de = tr.insertCell(); de.className = 'r'; de.append(deltaEl(c.g.delta, c.g.cur));
     const la = tr.insertCell(); la.className = 'r'; la.textContent = c.last ? fmtDay(c.last) : '–';
+    const li = tr.insertCell(); li.className = 'r lastin'; const ts = lastInOf(c.name);
+    if (ts) { li.textContent = fmtStamp(ts); const sm = document.createElement('small'); sm.textContent = agoMs(ts); li.append(sm); }
+    else { li.textContent = '–'; li.title = c.name === SHOPEE ? 'ยอด Shopee มาจากชีต Shopee Affiliate (ไม่มีเวลาที่กรอก)' : 'ยังไม่มีรายการที่กรอกหลังเริ่มจดเวลา'; }
   });
 }
 
@@ -829,10 +860,11 @@ function renderChannelCards(stats) {
     const card = document.createElement('article'); card.className = 'card chcard' + (c.total ? '' : ' idle');
     const head = document.createElement('div'); head.className = 'chhead';
     const av = document.createElement('span'); av.className = 'av'; av.style.background = colorOf(c.name); av.textContent = initial(c.name); av.setAttribute('aria-hidden', 'true');
+    if (imgOf(c.name)) { av.classList.add('photo'); av.style.background = 'url("' + imgOf(c.name) + '")'; av.style.boxShadow = '0 0 0 2px ' + colorOf(c.name); }
     const info = document.createElement('div'); info.style.minWidth = '0';
     const nm = document.createElement('div'); nm.className = 'chname'; nm.textContent = c.name;
     const meta = document.createElement('div'); meta.className = 'chmeta';
-    meta.textContent = c.lastEver ? 'ถอนล่าสุด ' + fmtDay(c.lastEver) + ' · ' + daysAgo(c.lastEver) : 'ยังไม่มีการถอนในปีนี้';
+    meta.textContent = (c.lastEver ? 'ถอนล่าสุด ' + fmtDay(c.lastEver) + ' · ' + daysAgo(c.lastEver) : 'ยังไม่มีการถอนในปีนี้') + (lastInOf(c.name) ? ' · ลงข้อมูล ' + fmtStamp(lastInOf(c.name)) : '');
     info.append(nm, meta);
     const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = c.rank ? 'อันดับ ' + c.rank : 'ไม่มีรายได้';
     head.append(av, info, badge);
@@ -1189,6 +1221,8 @@ async function load() {
     const bust = (u) => u + (u.includes('?') ? '&' : '?') + '_=' + Date.now();
     const [dRes, lRes] = await Promise.all([fetch(bust(CSV_URL), {cache: 'no-store'}), fetch(bust(LOG_URL), {cache: 'no-store'})]);
     if (!dRes.ok || !lRes.ok) throw new Error('Google ตอบกลับรหัส ' + (dRes.ok ? lRes.status : dRes.status) + ' — ตรวจว่าชีตยังแชร์แบบ "ทุกคนที่มีลิงก์ดูได้"');
+    try { const mr = await fetch(META_URL + '?_=' + Date.now(), {cache: 'no-store'}); if (mr.ok) { affMeta = await mr.json(); imgCache.clear(); } } catch (e) { console.warn('aff-meta', e); }
+    if (affMeta.init) setText('seen-init', fmtStamp(affMeta.init));
     const dash = readDashboard(await dRes.text());
     const log = readLog(await lRes.text());
     await loadShopee(bust);
