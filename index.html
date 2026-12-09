@@ -457,6 +457,8 @@ document.getElementById('s-logo').src = SHOPEE_LOGO;
 function imgOf(name) {
   if (name === SHOPEE) return SHOPEE_LOGO;
   if (imgCache.has(name)) return imgCache.get(name);
+  const cm = Object.values(affMeta.chmap || {}).find((x) => x.name === name && x.img);
+  if (cm) { imgCache.set(name, cm.img); return cm.img; }
   const k = nrm(ALIAS[name] || name), list = affMeta.channels.filter((c) => c.img);
   let c = list.find((x) => nrm(x.name) === k) || list.find((x) => nrm(x.handle).replace(/^@/, '') === k.replace(/^@/, ''));
   if (!c && k.length >= 4) { const near = list.filter((x) => lev1(nrm(x.name), k)); if (near.length === 1) c = near[0]; }
@@ -1003,7 +1005,9 @@ function adOf(name, m) {
 function renderProfit() {
   const ok = byMonth(okRows(), F.m);
   setText('pf-period', periodName(F.m) + (F.z ? ' · โซน ' + ZONES[F.z] : ''));
-  const rows = base.order.map((c) => { const inc = sum(byCh(ok, c)), a = adOf(c, F.m); return {c, inc, ad: a.has ? a.v : null, profit: Math.round((inc - (a.has ? a.v : 0)) * 100) / 100}; })
+  // ช่องที่มีค่าแอดแต่ยังไม่มีรายการถอนในชีต (โซน TikTok)
+  const adOnly = F.z === 'shopee' ? [] : [...new Set(Object.entries(affMeta.ads || {}).filter(([ym]) => +ym.split('-')[0] === base.year && (!F.m || +ym.split('-')[1] === F.m)).flatMap(([, o]) => Object.keys(o || {})))].filter((c) => !base.order.includes(c));
+  const rows = [...base.order, ...adOnly].map((c) => { const inc = sum(byCh(ok, c)), a = adOf(c, F.m); return {c, inc, ad: a.has ? a.v : null, profit: Math.round((inc - (a.has ? a.v : 0)) * 100) / 100}; })
     .filter((r) => r.inc > 0 || r.ad != null);
   const I = d3.sum(rows, (r) => r.inc), A = d3.sum(rows, (r) => r.ad || 0), P = I - A, filled = rows.filter((r) => r.ad != null).length;
   const roas = (i, a) => (a > 0 ? (i / a).toFixed(2) + ' เท่า' : '–');
@@ -1294,6 +1298,13 @@ async function load() {
     if (affMeta.init) setText('seen-init', fmtStamp(affMeta.init));
     const dash = readDashboard(await dRes.text());
     const log = readLog(await lRes.text());
+    // ชื่อในชีต → ชื่อช่องปัจจุบันในระบบตารางไลฟ์ (ช่องเปลี่ยนชื่อตาม TikTok ก็ตามไปถูก) · ค่าแอดกรอกด้วยชื่อในชีต จึงแปลงชื่อด้วย
+    const CM = affMeta.chmap || {}, disp = (n) => (CM[n] && CM[n].name) || n;
+    log.forEach((r) => { r.channel = disp(r.channel); });
+    dash.channels = [...new Set(dash.channels.map(disp))];
+    const adsD = {};
+    for (const [ym, o] of Object.entries(affMeta.ads || {})) { const t = adsD[ym] = {}; for (const [n, v] of Object.entries(o || {})) t[disp(n)] = Math.round(((t[disp(n)] || 0) + (+v || 0)) * 100) / 100; }
+    affMeta.ads = adsD;
     await loadShopee(bust);
     const logRows = log.filter((r) => r.y === dash.year);
     const rows = [...logRows, ...shopeeRows(dash.year)];
